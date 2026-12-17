@@ -1,0 +1,23 @@
+
+{
+  "name": "ftp-web-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Host-independent FTP and FTPS Web File Manager",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "basic-ftp": "^5.0.5",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "express-session": "^1.18.1",
+    "helmet": "^8.1.0",
+    "multer": "^2.0.0"
+  }
+}
+

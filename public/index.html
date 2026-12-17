@@ -1,0 +1,487 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#101827">
+
+    <title>مدیریت فایل FTP</title>
+
+    <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+
+<!-- ================= HEADER ================= -->
+
+<header class="header">
+
+    <div class="brand">
+
+        <div class="brand-icon">
+            FTP
+        </div>
+
+        <div class="brand-info">
+            <h1>مدیریت فایل FTP</h1>
+            <span>Online FTP File Manager</span>
+        </div>
+
+    </div>
+
+    <div class="header-actions">
+
+        <span id="connectionStatus" class="status disconnected">
+            قطع اتصال
+        </span>
+
+        <button id="logoutButton" class="button button-danger hidden">
+            خروج از پنل
+        </button>
+
+    </div>
+
+</header>
+
+
+<!-- ================= MAIN ================= -->
+
+<main class="container">
+
+
+<!-- ================= LOGIN ================= -->
+
+<section id="loginView" class="panel login-panel">
+
+    <div class="panel-title">
+
+        <h2>ورود به پنل مدیریت</h2>
+
+        <p>
+            برای استفاده از مدیریت فایل FTP ابتدا وارد شوید.
+        </p>
+
+    </div>
+
+    <form id="loginForm">
+
+        <div class="form-group">
+
+            <label for="adminPassword">
+                رمز عبور پنل
+            </label>
+
+            <input
+                type="password"
+                id="adminPassword"
+                placeholder="رمز عبور پنل را وارد کنید"
+                autocomplete="current-password"
+                required
+            >
+
+        </div>
+
+        <button type="submit" class="button button-primary full-width">
+            ورود
+        </button>
+
+    </form>
+
+</section>
+
+
+<!-- ================= FTP CONNECTION ================= -->
+
+<section id="ftpView" class="panel hidden">
+
+    <div class="panel-title">
+
+        <h2>اتصال به سرور FTP</h2>
+
+        <p>
+            مشخصات سروری را که قصد مدیریت فایل‌های آن را دارید وارد کنید.
+        </p>
+
+    </div>
+
+    <form id="connectForm">
+
+        <div class="connection-grid">
+
+            <div class="form-group">
+
+                <label for="ftpHost">
+                    آدرس سرور
+                </label>
+
+                <input
+                    type="text"
+                    id="ftpHost"
+                    placeholder="ftp.example.com"
+                    required
+                >
+
+            </div>
+
+
+            <div class="form-group">
+
+                <label for="ftpUsername">
+                    نام کاربری
+                </label>
+
+                <input
+                    type="text"
+                    id="ftpUsername"
+                    placeholder="Username"
+                    autocomplete="username"
+                    required
+                >
+
+            </div>
+
+
+            <div class="form-group">
+
+                <label for="ftpPassword">
+                    رمز عبور
+                </label>
+
+                <input
+                    type="password"
+                    id="ftpPassword"
+                    placeholder="Password"
+                    autocomplete="current-password"
+                    required
+                >
+
+            </div>
+
+
+            <div class="form-group">
+
+                <label for="ftpPort">
+                    پورت اتصال
+                </label>
+
+                <input
+                    type="number"
+                    id="ftpPort"
+                    value="21"
+                    min="1"
+                    max="65535"
+                    required
+                >
+
+            </div>
+
+
+            <div class="form-group protocol-group">
+
+                <label>
+                    نوع اتصال
+                </label>
+
+                <select id="ftpProtocol">
+
+                    <option value="ftp">
+                        FTP
+                    </option>
+
+                    <option value="ftps">
+                        FTPS (SSL/TLS)
+                    </option>
+
+                </select>
+
+            </div>
+
+
+            <div class="form-group connect-button-group">
+
+                <label>&nbsp;</label>
+
+                <button
+                    type="submit"
+                    id="connectButton"
+                    class="button button-primary full-width"
+                >
+                    اتصال به سرور
+                </button>
+
+            </div>
+
+        </div>
+
+    </form>
+
+</section>
+
+
+<!-- ================= FILE MANAGER ================= -->
+
+<section id="managerView" class="panel hidden">
+
+
+    <!-- FILE MANAGER HEADER -->
+
+    <div class="manager-header">
+
+        <div>
+
+            <h2>مدیریت فایل‌ها</h2>
+
+            <p>
+                فایل‌ها و پوشه‌های سرور متصل‌شده
+            </p>
+
+        </div>
+
+        <button
+            id="disconnectButton"
+            class="button button-danger"
+        >
+            قطع اتصال
+        </button>
+
+    </div>
+
+
+    <!-- CURRENT PATH -->
+
+    <div class="path-toolbar">
+
+        <div class="path-label">
+            مسیر فعلی:
+        </div>
+
+        <input
+            type="text"
+            id="currentPath"
+            value="/"
+            spellcheck="false"
+        >
+
+        <button
+            id="goPathButton"
+            class="button button-secondary"
+        >
+            برو
+        </button>
+
+        <button
+            id="refreshButton"
+            class="button button-secondary"
+        >
+            تازه‌سازی
+        </button>
+
+    </div>
+
+
+    <!-- TOOLBAR -->
+
+    <div class="file-toolbar">
+
+        <button
+            id="newFolderButton"
+            class="button button-secondary"
+        >
+            + پوشه جدید
+        </button>
+
+        <button
+            id="newFileButton"
+            class="button button-secondary"
+        >
+            + فایل جدید
+        </button>
+
+        <label
+            for="uploadInput"
+            class="button button-primary upload-button"
+        >
+            آپلود فایل
+        </label>
+
+        <input
+            type="file"
+            id="uploadInput"
+            hidden
+        >
+
+    </div>
+
+
+    <!-- FILE TABLE -->
+
+    <div class="file-table-container">
+
+        <table class="file-table">
+
+            <thead>
+
+                <tr>
+
+                    <th>نام فایل / پوشه</th>
+
+                    <th>نوع</th>
+
+                    <th>حجم</th>
+
+                    <th>آخرین تغییر</th>
+
+                    <th>عملیات</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody id="fileList">
+
+                <tr>
+
+                    <td colspan="5" class="empty-message">
+                        هنوز به سرور متصل نشده‌اید.
+                    </td>
+
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+
+    <!-- FOOTER -->
+
+    <div class="manager-footer">
+
+        <span id="fileCount">
+            ۰ فایل
+        </span>
+
+        <span>
+            FTP Web Manager
+        </span>
+
+    </div>
+
+</section>
+
+</main>
+
+
+<!-- ================= FILE EDITOR ================= -->
+
+<div id="editorModal" class="modal hidden">
+
+    <div class="modal-content editor-modal">
+
+        <div class="modal-header">
+
+            <div>
+                <h2>ویرایش فایل</h2>
+                <span id="editorFileName"></span>
+            </div>
+
+            <button
+                class="close-button"
+                data-close="editorModal"
+            >
+                ×
+            </button>
+
+        </div>
+
+        <textarea
+            id="editorContent"
+            spellcheck="false"
+            dir="ltr"
+        ></textarea>
+
+        <div class="modal-footer">
+
+            <button
+                id="saveFileButton"
+                class="button button-primary"
+            >
+                ذخیره تغییرات
+            </button>
+
+            <button
+                class="button button-secondary"
+                data-close="editorModal"
+            >
+                انصراف
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ================= DIALOG ================= -->
+
+<div id="dialogModal" class="modal hidden">
+
+    <div class="modal-content dialog-content">
+
+        <div class="modal-header">
+
+            <h2 id="dialogTitle">
+                عملیات
+            </h2>
+
+            <button
+                class="close-button"
+                data-close="dialogModal"
+            >
+                ×
+            </button>
+
+        </div>
+
+        <div id="dialogBody"></div>
+
+        <div class="modal-footer">
+
+            <button
+                id="dialogConfirmButton"
+                class="button button-primary"
+            >
+                تأیید
+            </button>
+
+            <button
+                class="button button-secondary"
+                data-close="dialogModal"
+            >
+                انصراف
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ================= NOTIFICATIONS ================= -->
+
+<div id="notification" class="notification"></div>
+
+
+<!-- ================= JAVASCRIPT ================= -->
+
+<script src="/app.js"></script>
+
+</body>
+</html>
+
