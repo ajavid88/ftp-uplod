@@ -1,4 +1,3 @@
-
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -17,7 +16,6 @@ const elements = {
   loginForm: $("loginForm"),
   adminPassword: $("adminPassword"),
   logoutButton: $("logoutButton"),
-
   ftpView: $("ftpView"),
   connectForm: $("connectForm"),
   ftpHost: $("ftpHost"),
@@ -26,7 +24,6 @@ const elements = {
   ftpPort: $("ftpPort"),
   ftpProtocol: $("ftpProtocol"),
   connectButton: $("connectButton"),
-
   managerView: $("managerView"),
   connectionStatus: $("connectionStatus"),
   disconnectButton: $("disconnectButton"),
@@ -38,21 +35,22 @@ const elements = {
   uploadInput: $("uploadInput"),
   fileList: $("fileList"),
   fileCount: $("fileCount"),
-
   editorModal: $("editorModal"),
   editorFileName: $("editorFileName"),
   editorContent: $("editorContent"),
   saveFileButton: $("saveFileButton"),
-
   dialogModal: $("dialogModal"),
   dialogTitle: $("dialogTitle"),
   dialogBody: $("dialogBody"),
   dialogConfirmButton: $("dialogConfirmButton"),
-
   notification: $("notification")
 };
 
 let notificationTimer;
+
+/* =========================================
+   API
+========================================= */
 
 async function api(url, options = {}) {
   const headers = new Headers(options.headers || {});
@@ -72,6 +70,7 @@ async function api(url, options = {}) {
   });
 
   const contentType = response.headers.get("content-type") || "";
+
   const data = contentType.includes("application/json")
     ? await response.json()
     : null;
@@ -87,6 +86,10 @@ async function api(url, options = {}) {
   return data;
 }
 
+/* =========================================
+   Notifications
+========================================= */
+
 function notify(message, type = "info") {
   elements.notification.textContent = message;
   elements.notification.className = `notification show ${type}`;
@@ -98,11 +101,17 @@ function notify(message, type = "info") {
   }, 3500);
 }
 
+/* =========================================
+   Views
+========================================= */
+
+// مهم: این تابع نباید csrfToken را پاک کند.
+// توکن برای درخواست ورود نیز لازم است.
+
 function showLogin() {
   elements.loginView.classList.remove("hidden");
   elements.ftpView.classList.add("hidden");
   elements.managerView.classList.add("hidden");
-  state.csrfToken = "";
 }
 
 function showFtpForm() {
@@ -115,6 +124,7 @@ function showManager() {
   elements.loginView.classList.add("hidden");
   elements.ftpView.classList.add("hidden");
   elements.managerView.classList.remove("hidden");
+
   setConnectionStatus(true);
 }
 
@@ -126,6 +136,10 @@ function setConnectionStatus(connected) {
   elements.connectionStatus.classList.toggle("connected", connected);
   elements.connectionStatus.classList.toggle("disconnected", !connected);
 }
+
+/* =========================================
+   Helpers
+========================================= */
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({
@@ -141,7 +155,11 @@ function formatSize(bytes) {
   const size = Number(bytes) || 0;
 
   if (size < 1024) return `${size} بایت`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+
+  if (size < 1024 * 1024) {
+    return `${(size / 1024).toFixed(1)} KB`;
+  }
+
   if (size < 1024 * 1024 * 1024) {
     return `${(size / (1024 * 1024)).toFixed(1)} MB`;
   }
@@ -184,6 +202,7 @@ function parentPath(path) {
   if (normalized === "/") return "/";
 
   const parts = normalized.split("/").filter(Boolean);
+
   parts.pop();
 
   return "/" + parts.join("/");
@@ -202,10 +221,16 @@ function setLoading(button, loading, text) {
     button.textContent = text || "لطفاً صبر کنید...";
   } else {
     button.disabled = false;
-    button.textContent = button.dataset.originalText || button.textContent;
+    button.textContent =
+      button.dataset.originalText || button.textContent;
+
     delete button.dataset.originalText;
   }
 }
+
+/* =========================================
+   Initialization
+========================================= */
 
 async function initialize() {
   try {
@@ -224,11 +249,16 @@ async function initialize() {
     } else {
       showFtpForm();
     }
+
   } catch (error) {
     showLogin();
     notify(error.message, "error");
   }
 }
+
+/* =========================================
+   Login
+========================================= */
 
 elements.loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -240,7 +270,10 @@ elements.loginForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  const button = elements.loginForm.querySelector('button[type="submit"]');
+  const button = elements.loginForm.querySelector(
+    'button[type="submit"]'
+  );
+
   setLoading(button, true, "در حال ورود...");
 
   try {
@@ -250,26 +283,52 @@ elements.loginForm.addEventListener("submit", async (event) => {
     });
 
     state.csrfToken = result.csrfToken || "";
+
     elements.adminPassword.value = "";
 
     notify("ورود موفقیت‌آمیز بود.", "success");
+
     showFtpForm();
+
   } catch (error) {
     notify(error.message, "error");
+
   } finally {
     setLoading(button, false);
   }
 });
 
+/* =========================================
+   Logout
+========================================= */
+
 elements.logoutButton.addEventListener("click", async () => {
   try {
-    await api("/api/logout", { method: "POST" });
+    await api("/api/logout", {
+      method: "POST"
+    });
+
+    state.csrfToken = "";
+    state.entries = [];
+    state.currentPath = "/";
+
     showLogin();
+
+    // دریافت نشست و توکن امنیتی جدید پس از خروج
+    const session = await api("/api/session");
+
+    state.csrfToken = session.csrfToken || "";
+
     notify("از پنل خارج شدید.", "success");
+
   } catch (error) {
     notify(error.message, "error");
   }
 });
+
+/* =========================================
+   FTP Connection
+========================================= */
 
 elements.connectForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -302,52 +361,79 @@ elements.connectForm.addEventListener("submit", async (event) => {
     elements.ftpPassword.value = "";
 
     state.currentPath = "/";
+
     showManager();
+
     await loadDirectory("/");
 
     notify("اتصال FTP برقرار شد.", "success");
+
   } catch (error) {
     notify(error.message, "error");
+
   } finally {
     setLoading(elements.connectButton, false);
   }
 });
 
+/* =========================================
+   FTP Disconnect
+========================================= */
+
 elements.disconnectButton.addEventListener("click", async () => {
   try {
-    await api("/api/disconnect", { method: "POST" });
+    await api("/api/disconnect", {
+      method: "POST"
+    });
 
     state.entries = [];
     state.currentPath = "/";
+
     showFtpForm();
 
     notify("اتصال FTP قطع شد.", "success");
+
   } catch (error) {
     notify(error.message, "error");
   }
 });
+
+/* =========================================
+   Directory Listing
+========================================= */
 
 async function loadDirectory(path = state.currentPath) {
   const target = normalizePath(path);
 
   elements.fileList.innerHTML = `
     <tr>
-      <td colspan="5" class="empty-message">در حال دریافت فهرست فایل‌ها...</td>
+      <td colspan="5" class="empty-message">
+        در حال دریافت فهرست فایل‌ها...
+      </td>
     </tr>
   `;
 
   try {
-    const result = await api(`/api/list?path=${encodeURIComponent(target)}`);
+    const result = await api(
+      `/api/list?path=${encodeURIComponent(target)}`
+    );
 
     state.currentPath = result.path || target;
-    state.entries = Array.isArray(result.entries) ? result.entries : [];
+
+    state.entries = Array.isArray(result.entries)
+      ? result.entries
+      : [];
 
     elements.currentPath.value = state.currentPath;
+
     renderDirectory();
+
   } catch (error) {
     elements.fileList.innerHTML = `
       <tr>
-        <td colspan="5" class="empty-message">${escapeHtml(error.message)}</td>
+        <td colspan="5" class="empty-message">
+          ${escapeHtml(error.message)}
+        </td>
       </tr>
     `;
 
@@ -355,9 +441,18 @@ async function loadDirectory(path = state.currentPath) {
   }
 }
 
+/* =========================================
+   Render Files
+========================================= */
+
 function renderDirectory() {
-  const directories = state.entries.filter(item => item.isDirectory);
-  const files = state.entries.filter(item => !item.isDirectory);
+  const directories = state.entries.filter(
+    item => item.isDirectory
+  );
+
+  const files = state.entries.filter(
+    item => !item.isDirectory
+  );
 
   const entries = [...directories, ...files];
 
@@ -366,9 +461,12 @@ function renderDirectory() {
   if (!entries.length) {
     elements.fileList.innerHTML = `
       <tr>
-        <td colspan="5" class="empty-message">این پوشه خالی است.</td>
+        <td colspan="5" class="empty-message">
+          این پوشه خالی است.
+        </td>
       </tr>
     `;
+
     return;
   }
 
@@ -390,8 +488,11 @@ function renderDirectory() {
 
   const rows = entries.map((item, index) => {
     const name = String(item.name || "");
+
     const isDirectory = Boolean(item.isDirectory);
+
     const icon = isDirectory ? "📁" : "📄";
+
     const type = isDirectory ? "پوشه" : "فایل";
 
     return `
@@ -401,22 +502,47 @@ function renderDirectory() {
             class="file-name ${isDirectory ? "directory" : "file"}"
             data-action="${isDirectory ? "open" : "none"}"
             title="${escapeHtml(name)}"
-          >
-            ${icon} ${escapeHtml(name)}
-          </span>
+          >${icon} ${escapeHtml(name)}</span>
         </td>
+
         <td>${type}</td>
-        <td>${isDirectory ? "—" : formatSize(item.size)}</td>
+
+        <td>
+          ${isDirectory ? "—" : formatSize(item.size)}
+        </td>
+
         <td>${formatDate(item.modifiedAt)}</td>
+
         <td>
           <div class="file-actions">
+
             ${isDirectory ? "" : `
-              <button class="button button-secondary" data-action="download">دانلود</button>
-              <button class="button button-secondary" data-action="edit">ویرایش</button>
+              <button class="button button-secondary"
+                data-action="download">
+                دانلود
+              </button>
+
+              <button class="button button-secondary"
+                data-action="edit">
+                ویرایش
+              </button>
             `}
-            <button class="button button-secondary" data-action="rename">تغییر نام</button>
-            <button class="button button-secondary" data-action="chmod">دسترسی</button>
-            <button class="button button-danger" data-action="delete">حذف</button>
+
+            <button class="button button-secondary"
+              data-action="rename">
+              تغییر نام
+            </button>
+
+            <button class="button button-secondary"
+              data-action="chmod">
+              دسترسی
+            </button>
+
+            <button class="button button-danger"
+              data-action="delete">
+              حذف
+            </button>
+
           </div>
         </td>
       </tr>
@@ -425,6 +551,10 @@ function renderDirectory() {
 
   elements.fileList.innerHTML = parentRow + rows;
 }
+
+/* =========================================
+   File Actions
+========================================= */
 
 elements.fileList.addEventListener("click", async (event) => {
   const target = event.target.closest("[data-action]");
@@ -439,9 +569,11 @@ elements.fileList.addEventListener("click", async (event) => {
   }
 
   const row = target.closest("tr");
+
   if (!row || row.dataset.index === undefined) return;
 
   const item = state.entries[Number(row.dataset.index)];
+
   if (!item) return;
 
   const path = joinPath(state.currentPath, item.name);
@@ -473,6 +605,10 @@ elements.fileList.addEventListener("click", async (event) => {
   }
 });
 
+/* =========================================
+   Navigation
+========================================= */
+
 elements.goPathButton.addEventListener("click", () => {
   loadDirectory(elements.currentPath.value);
 });
@@ -487,41 +623,68 @@ elements.refreshButton.addEventListener("click", () => {
   loadDirectory(state.currentPath);
 });
 
-elements.newFolderButton.addEventListener("click", () => {
-  openInputDialog("ساخت پوشه جدید", "نام پوشه را وارد کنید:", async (name) => {
-    await api("/api/mkdir", {
-      method: "POST",
-      body: JSON.stringify({
-        path: joinPath(state.currentPath, name)
-      })
-    });
+/* =========================================
+   Create Folder
+========================================= */
 
-    notify("پوشه ساخته شد.", "success");
-    await loadDirectory();
-  });
+elements.newFolderButton.addEventListener("click", () => {
+  openInputDialog(
+    "ساخت پوشه جدید",
+    "نام پوشه را وارد کنید:",
+    async (name) => {
+
+      await api("/api/mkdir", {
+        method: "POST",
+        body: JSON.stringify({
+          path: joinPath(state.currentPath, name)
+        })
+      });
+
+      notify("پوشه ساخته شد.", "success");
+
+      await loadDirectory();
+    }
+  );
 });
+
+/* =========================================
+   Create File
+========================================= */
 
 elements.newFileButton.addEventListener("click", () => {
-  openInputDialog("ساخت فایل جدید", "نام فایل را وارد کنید:", async (name) => {
-    await api("/api/create-file", {
-      method: "POST",
-      body: JSON.stringify({
-        path: joinPath(state.currentPath, name)
-      })
-    });
+  openInputDialog(
+    "ساخت فایل جدید",
+    "نام فایل را وارد کنید:",
+    async (name) => {
 
-    notify("فایل ساخته شد.", "success");
-    await loadDirectory();
-  });
+      await api("/api/create-file", {
+        method: "POST",
+        body: JSON.stringify({
+          path: joinPath(state.currentPath, name)
+        })
+      });
+
+      notify("فایل ساخته شد.", "success");
+
+      await loadDirectory();
+    }
+  );
 });
 
+/* =========================================
+   Upload
+========================================= */
+
 elements.uploadInput.addEventListener("change", async () => {
-  const files = Array.from(elements.uploadInput.files || []);
+  const files = Array.from(
+    elements.uploadInput.files || []
+  );
 
   if (!files.length) return;
 
   for (const file of files) {
     const formData = new FormData();
+
     formData.append("file", file);
     formData.append("path", state.currentPath);
 
@@ -532,14 +695,23 @@ elements.uploadInput.addEventListener("change", async () => {
       });
 
       notify(`فایل ${file.name} آپلود شد.`, "success");
+
     } catch (error) {
-      notify(`خطا در آپلود ${file.name}: ${error.message}`, "error");
+      notify(
+        `خطا در آپلود ${file.name}: ${error.message}`,
+        "error"
+      );
     }
   }
 
   elements.uploadInput.value = "";
+
   await loadDirectory();
 });
+
+/* =========================================
+   Modals
+========================================= */
 
 function openModal(modal) {
   modal.classList.remove("hidden");
@@ -552,6 +724,7 @@ function closeModal(modal) {
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => {
     const modal = button.closest(".modal");
+
     if (modal) closeModal(modal);
   });
 });
@@ -564,15 +737,25 @@ document.querySelectorAll(".modal").forEach((modal) => {
   });
 });
 
+/* =========================================
+   Input Dialog
+========================================= */
+
 function openInputDialog(title, description, callback) {
   elements.dialogTitle.textContent = title;
+
   elements.dialogBody.innerHTML = `
     <p>${escapeHtml(description)}</p>
-    <input id="dialogInput" type="text" autocomplete="off">
+    <input
+      id="dialogInput"
+      type="text"
+      autocomplete="off"
+    >
   `;
 
   state.dialogAction = async () => {
     const input = $("dialogInput");
+
     const value = input.value.trim();
 
     if (!value) {
@@ -581,31 +764,49 @@ function openInputDialog(title, description, callback) {
     }
 
     await callback(value);
+
     return true;
   };
 
   elements.dialogConfirmButton.textContent = "تأیید";
+
   openModal(elements.dialogModal);
+
   $("dialogInput").focus();
 }
 
-function openRenameDialog(path, oldName) {
-  openInputDialog("تغییر نام", "نام جدید را وارد کنید:", async (newName) => {
-    await api("/api/rename", {
-      method: "POST",
-      body: JSON.stringify({
-        oldPath: path,
-        newPath: joinPath(state.currentPath, newName)
-      })
-    });
+/* =========================================
+   Rename
+========================================= */
 
-    notify("نام تغییر کرد.", "success");
-    await loadDirectory();
-  });
+function openRenameDialog(path, oldName) {
+  openInputDialog(
+    "تغییر نام",
+    "نام جدید را وارد کنید:",
+    async (newName) => {
+
+      await api("/api/rename", {
+        method: "POST",
+        body: JSON.stringify({
+          oldPath: path,
+          newPath: joinPath(state.currentPath, newName)
+        })
+      });
+
+      notify("نام تغییر کرد.", "success");
+
+      await loadDirectory();
+    }
+  );
 
   $("dialogInput").value = oldName;
+
   $("dialogInput").select();
 }
+
+/* =========================================
+   Delete
+========================================= */
 
 function openDeleteDialog(path, name, isDirectory) {
   elements.dialogTitle.textContent = "تأیید حذف";
@@ -620,13 +821,20 @@ function openDeleteDialog(path, name, isDirectory) {
     });
 
     notify("مورد انتخاب‌شده حذف شد.", "success");
+
     await loadDirectory();
+
     return true;
   };
 
   elements.dialogConfirmButton.textContent = "حذف";
+
   openModal(elements.dialogModal);
 }
+
+/* =========================================
+   CHMOD
+========================================= */
 
 function openChmodDialog(path, name, permissions) {
   const currentPermissions = permissions
@@ -636,7 +844,10 @@ function openChmodDialog(path, name, permissions) {
   elements.dialogTitle.textContent = "تغییر دسترسی فایل";
 
   elements.dialogBody.innerHTML = `
-    <p>دسترسی جدید برای «${escapeHtml(name)}» را وارد کنید.</p>
+    <p>
+      دسترسی جدید برای «${escapeHtml(name)}» را وارد کنید.
+    </p>
+
     <input
       id="chmodInput"
       type="text"
@@ -645,14 +856,21 @@ function openChmodDialog(path, name, permissions) {
       value="${escapeHtml(currentPermissions)}"
       placeholder="مثلاً 0644"
     >
-    <p>نمونه: 0644 برای فایل و 0755 برای پوشه.</p>
+
+    <p>
+      نمونه: 0644 برای فایل و 0755 برای پوشه.
+    </p>
   `;
 
   state.dialogAction = async () => {
     const mode = $("chmodInput").value.trim();
 
     if (!/^[0-7]{3,4}$/.test(mode)) {
-      notify("دسترسی باید یک عدد معتبر اکتال باشد.", "error");
+      notify(
+        "دسترسی باید یک عدد معتبر اکتال باشد.",
+        "error"
+      );
+
       return false;
     }
 
@@ -662,51 +880,82 @@ function openChmodDialog(path, name, permissions) {
     });
 
     notify("دسترسی تغییر کرد.", "success");
+
     await loadDirectory();
+
     return true;
   };
 
   elements.dialogConfirmButton.textContent = "اعمال تغییرات";
+
   openModal(elements.dialogModal);
 }
+
+/* =========================================
+   Dialog Confirmation
+========================================= */
 
 elements.dialogConfirmButton.addEventListener("click", async () => {
   if (!state.dialogAction) return;
 
-  setLoading(elements.dialogConfirmButton, true, "در حال اجرا...");
+  setLoading(
+    elements.dialogConfirmButton,
+    true,
+    "در حال اجرا..."
+  );
 
   try {
     const completed = await state.dialogAction();
 
     if (completed !== false) {
       closeModal(elements.dialogModal);
+
       state.dialogAction = null;
     }
+
   } catch (error) {
     notify(error.message, "error");
+
   } finally {
     setLoading(elements.dialogConfirmButton, false);
   }
 });
 
+/* =========================================
+   File Editor
+========================================= */
+
 async function openEditor(path) {
   try {
-    const result = await api(`/api/read?path=${encodeURIComponent(path)}`);
+    const result = await api(
+      `/api/read?path=${encodeURIComponent(path)}`
+    );
 
     state.editingFile = path;
+
     elements.editorFileName.textContent = path;
+
     elements.editorContent.value = result.content ?? "";
 
     openModal(elements.editorModal);
+
   } catch (error) {
     notify(error.message, "error");
   }
 }
 
+/* =========================================
+   Save File
+========================================= */
+
 elements.saveFileButton.addEventListener("click", async () => {
   if (!state.editingFile) return;
 
-  setLoading(elements.saveFileButton, true, "در حال ذخیره...");
+  setLoading(
+    elements.saveFileButton,
+    true,
+    "در حال ذخیره..."
+  );
 
   try {
     await api("/api/save", {
@@ -718,27 +967,45 @@ elements.saveFileButton.addEventListener("click", async () => {
     });
 
     closeModal(elements.editorModal);
+
     state.editingFile = null;
 
     notify("فایل ذخیره شد.", "success");
+
     await loadDirectory();
+
   } catch (error) {
     notify(error.message, "error");
+
   } finally {
     setLoading(elements.saveFileButton, false);
   }
 });
 
+/* =========================================
+   Download
+========================================= */
+
 function downloadFile(path) {
-  const url = `/api/download?path=${encodeURIComponent(path)}`;
+  const url =
+    `/api/download?path=${encodeURIComponent(path)}`;
+
   const link = document.createElement("a");
 
   link.href = url;
+
   link.download = path.split("/").pop() || "download";
+
   document.body.appendChild(link);
+
   link.click();
+
   link.remove();
 }
+
+/* =========================================
+   Keyboard
+========================================= */
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
@@ -747,5 +1014,8 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-initialize();
+/* =========================================
+   Start Application
+========================================= */
 
+initialize();
